@@ -1,0 +1,12 @@
+{
+  "what": "A pedal steel for ambient music. One finger plays a chord on six strings; hold OCT+ and one string bends a whole step like a B-bender, hold OCT- and the chord swells up like a volume pedal. Chords glide into each other. Glass, cloud and choir voices, finger picking, a chord progression, and echo, hall and shimmer in parallel after the pedal. The HOME page is a guitar neck.",
+  "kinds": [
+    "synth",
+    "ambient"
+  ],
+  "play": "https://joakimeriksson.github.io/fm1-emu/",
+  "cheat": "https://github.com/jaak-stjaaques/steel-guitar/blob/main/docs/OPERATOR-MANUAL.md",
+  "image": "docs/screenshots/home.png",
+  "color": "#FFB454",
+  "sounds": "presets"
+}

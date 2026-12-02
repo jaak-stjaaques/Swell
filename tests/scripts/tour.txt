@@ -1,0 +1,41 @@
+# SWELL: a tour. tests/run_host.sh tests/scripts/tour.txt
+# C (IN KEY, SLOW DAWN), the pedal swells it, the bender pulls string 2, a glide to F, then A minor; the pages.
+300 keys 0x80
+400 btndown 0
+2600 shot
+3000 btndown 1
+3700 shot
+4600 btnup 1
+5200 keys 0x1000
+5600 shot
+6800 keys 0x4000
+7600 shot
+8000 btnup 0
+9500 keys 0
+10500 keys 0x80
+10600 btn 8
+11000 shot
+11200 btn 8
+11300 btndown 0
+12500 shot
+12600 keys 0x200
+13400 shot
+13500 btnup 0
+13600 btn 8
+13700 btn 6
+14200 shot
+14300 btn 4
+14800 shot
+14900 btn 5
+15400 shot
+15500 btn 10
+15600 btn 10
+16500 shot
+16600 btn 11
+17000 shot
+17100 btn 2
+17500 shot
+17600 btn 7
+18000 shot
+18500 keys 0
+22000 end
