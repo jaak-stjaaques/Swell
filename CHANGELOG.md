@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- With the CHOIR, the LFO's TARGET has **VOWEL**: the LFO moves the choir's vowel, up to two vowels either way (one vowel
+  for all six strings; the LFO page shows a single dot, SPREAD reads ONE VOWEL). Switching to another voice turns it
+  into TONE. CHOIR OF WIRES uses it.
+
 ## 0.1.1
 
 What the first test on a real FM-1 found: the sound distorted, and the CHOIR glitched.

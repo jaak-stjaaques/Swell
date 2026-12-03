@@ -1,6 +1,6 @@
 # SWELL operator manual
 
-SWELL 0.1.1 for the M‑VAVE FM‑1. A pedal steel for ambient music: six strings, a bender, a volume pedal.
+SWELL 0.1.2 for the M‑VAVE FM‑1. A pedal steel for ambient music: six strings, a bender, a volume pedal.
 
 ## The idea in one minute
 
@@ -115,7 +115,7 @@ the pedal now, the dotted line its FLOOR.
 
 | Knob | | |
 | --- | --- | --- |
-| 1 | **TARGET** | **VIBRATO** (a shaking bar), **TREMOLO**, **TONE**, or **SWELLS** (slow waves on the volume pedal) |
+| 1 | **TARGET** | **VIBRATO** (a shaking bar), **TREMOLO**, **TONE**, **SWELLS** (slow waves on the volume pedal), or, with the CHOIR, **VOWEL**: the choir's mouth opens and closes, up to two vowels either way of VOWEL (one vowel for all six strings, so SPREAD does not apply). Another voice turns a VOWEL LFO into TONE |
 | 2 | **RATE** | 0.02 .. 10 Hz |
 | 3 | **DEPTH** | How much |
 | 4 | **SPREAD** | TOGETHER (all six strings in step), up to a wave running across the strings |
@@ -203,7 +203,7 @@ The key, the scale, the harmony and the octave are the music, not the sound: the
 | **SLOW DAWN** | GLASS in the E9 STEEL tuning, a slow swell, the shimmer |
 | **NASHVILLE MIST** | GLASS, quick and close to a real steel: hold OCT− for the swells |
 | **CLOUD PRAIRIE** | CLOUD, six‑nine chords, a long hall |
-| **CHOIR OF WIRES** | CHOIR, sus chords, a vowel that drifts |
+| **CHOIR OF WIRES** | CHOIR, sus chords, the LFO slowly moving the vowel |
 | **FINGERPICKER** | GLASS, picked: TRAVIS at 1/8 |
 | **NORTHERN LIGHTS** | CLOUD in FIFTHS, the LFO on the pedal, bends to the next note, a lot of shimmer |
 | **EMPTY MOTEL** | GLASS bells, the FLOOR at 0 %: nothing sounds until you swell it in with OCT− |

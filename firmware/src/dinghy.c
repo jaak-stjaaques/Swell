@@ -250,8 +250,8 @@ static const patch_t factory[FACTORY] = {
      10, 40, 0, 2,          70, 50, 40, 6,          50, 0, 50, 65,   90, 0, 1, 0},
     {ENG_CLOUD, 40, 50, 40, 0, SH_SIXNINE, 50, 3,   20, 4, 60, 85,  65, 75, LT_TONE, 30,
      40, 80, 0, 2,          70, 50, 20, 7,          70, 40, 40, 90,  70, 0, 1, 0},
-    {ENG_CHOIR, 20, 30, 35, 30, SH_SUS2, 45, 3,     18, 4, 65, 85,  60, 50, LT_VIBRATO, 55,
-     20, 70, 0, 2,          70, 50, 15, 7,          75, 25, 40, 90,  75, 0, 1, 0},
+    {ENG_CHOIR, 20, 30, 35, 30, SH_SUS2, 45, 3,     18, 4, 65, 85,  60, 50, LT_VOWEL, 30,
+     35, 70, 0, 2,          70, 50, 15, 7,          75, 25, 40, 90,  75, 0, 1, 0},
     {ENG_GLASS, 50, 10, 15, 0, SH_OPEN, 20, 3,      12, 4, 5, 75,   50, 100, LT_VIBRATO, 50,
      0, 0, 0, 2,            80, 50, 30, 6,          45, 0, 40, 70,   90, 0, 0, 1},
     {ENG_CLOUD, 55, 70, 50, 40, SH_FIFTHS, 60, 6,   25, 4, 75, 90,  70, 100, LT_SWELLS, 25,
@@ -867,11 +867,12 @@ static void draw_lfo_pic(void)
         if (x) cv_line((int32_t)x - 1, prev, (int32_t)x, y, c);
         prev = y;
     }
-    for (uint32_t k = 0; k < STRINGS; k++) {
+    uint8_t one = pat.lfo_target == LT_VOWEL && pat.engine == ENG_CHOIR;   /* (the vowel: one for all six) */
+    for (uint32_t k = 0; k < (one ? 1u : STRINGS); k++) {
         uint32_t ph = lfo_ph + k * (uint32_t)pat.lfo_spread * 7158278u;
         int32_t x = (int32_t)((ph >> 16) * UI_WIDTH >> 16);
         int32_t y = mid - sinq(ph) * (depth ? depth : 20) * 26 / (32768 * 100);
-        cv_disc(x, y, 3, k == pat.bend_string ? C_AMBER : C_KEY);
+        cv_disc(x, y, one ? 4 : 3, k == pat.bend_string && !one ? C_AMBER : C_KEY);
     }
     cv_blit(UI_LEFT, PIC_Y);
 }
@@ -879,13 +880,14 @@ static void draw_lfo_pic(void)
 static void draw_lfo_rows(void)
 {
     char v[16];
-    ui_row(0, "TARGET", lfo_target_names[pat.lfo_target % LFO_TARGETS], C_STEEL);
+    uint8_t t = pat.lfo_target % LFO_TARGETS;
+    ui_row(0, "TARGET", lfo_target_names[t == LT_VOWEL && pat.engine != ENG_CHOIR ? LT_TONE : t], C_STEEL);
     fmt_hz(v, lfo_mhz());
     ui_row(1, "RATE", v, C_STEEL);
     fmt(v, pat.lfo_depth, "%");
     ui_row(2, "DEPTH", v, C_STEEL);
     fmt(v, pat.lfo_spread, "%");
-    ui_row(3, "SPREAD", pat.lfo_spread ? v : "TOGETHER", C_STEEL);
+    ui_row(3, "SPREAD", t == LT_VOWEL && pat.engine == ENG_CHOIR ? "ONE VOWEL" : pat.lfo_spread ? v : "TOGETHER", C_STEEL);
 }
 
 /* --- ARP: the picking hand. The six strings, the pattern drawn on them, the pick that just sounded */
@@ -1087,7 +1089,7 @@ static void edit_page(uint8_t page, const int32_t s[4])
         pat.floor = (uint8_t)step_clamp(pat.floor, s[3] * 5, 0, 100);
         break;
     case P_LFO:
-        pat.lfo_target = knob(pat.lfo_target, s[0], LFO_TARGETS - 1);
+        pat.lfo_target = knob(pat.lfo_target, s[0], pat.engine == ENG_CHOIR ? LFO_TARGETS - 1 : LT_SWELLS);   /* (VOWEL: the CHOIR's) */
         pat.lfo_rate = pct(pat.lfo_rate, s[1]);
         pat.lfo_depth = pct(pat.lfo_depth, s[2]);
         pat.lfo_spread = pct(pat.lfo_spread, s[3]);
@@ -1215,7 +1217,7 @@ static uint32_t page_state(uint8_t page, uint32_t now)
         break;
     case P_EDIT: MIX(scope_seq / 2u); MIX(pat.engine); break;
     case P_ENV: MIX(pedal_q15 >> 9); MIX(pat.attack); MIX(pat.release); MIX(pat.floor); MIX(pedal_latch); break;
-    case P_LFO: MIX(pat.lfo_on); MIX(pat.lfo_depth); MIX(pat.lfo_spread); MIX(lfo_ph >> 25); MIX(pat.bend_string); break;
+    case P_LFO: MIX(pat.lfo_on); MIX(pat.lfo_target); MIX(pat.engine); MIX(pat.lfo_depth); MIX(pat.lfo_spread); MIX(lfo_ph >> 25); MIX(pat.bend_string); break;
     case P_ARP:
         MIX(pat.pick_pattern); MIX(pat.pick_on); MIX(arp_pos_pub); MIX(arp_run);
         for (uint32_t k = 0; k < STRINGS; k++) MIX(now - pick_at[k] < 140u);
@@ -1235,7 +1237,7 @@ static uint32_t row_state(uint8_t page)
     case P_HOME: MIX(pat.shape); MIX(pat.glide); MIX(pat.bend); MIX(pat.bend_time); break;
     case P_EDIT: MIX(pat.engine); MIX(pat.tone); MIX(pat.chr); MIX(pat.drift); MIX(pat.strum); break;
     case P_ENV: MIX(pat.attack); MIX(pat.release); MIX(pat.pedal_time); MIX(pat.floor); break;
-    case P_LFO: MIX(pat.lfo_target); MIX(pat.lfo_rate); MIX(pat.lfo_depth); MIX(pat.lfo_spread); break;
+    case P_LFO: MIX(pat.lfo_target); MIX(pat.engine); MIX(pat.lfo_rate); MIX(pat.lfo_depth); MIX(pat.lfo_spread); break;
     case P_ARP: MIX(pat.pick_pattern); MIX(pat.pick_rate); MIX(pat.ring); MIX(pat.feel); break;
     case P_SEQ: MIX(seq.len); MIX(seq.n); MIX(seq.auto_swell); MIX(seq.auto_bend); break;
     case P_FX: MIX(pat.echo); MIX(pat.echo_time); MIX(pat.hall); MIX(pat.shimmer); MIX(pat.feedback); MIX(pat.size); MIX(pat.dry); MIX(pat.rise); break;
@@ -1270,7 +1272,7 @@ static void randomise_voice(void)               /* hold EDIT: a new voice (and a
     pat.strum = (uint8_t)(rnd_next(&s) % 40u);
     pat.attack = (uint8_t)(20u + rnd_next(&s) % 60u);
     pat.release = (uint8_t)(60u + rnd_next(&s) % 35u);
-    pat.lfo_target = (uint8_t)(rnd_next(&s) % LFO_TARGETS);
+    pat.lfo_target = (uint8_t)(rnd_next(&s) % (pat.engine == ENG_CHOIR ? LFO_TARGETS : LT_VOWEL));
     pat.lfo_rate = (uint8_t)(20u + rnd_next(&s) % 50u);
     pat.lfo_depth = (uint8_t)(10u + rnd_next(&s) % 40u);
     pat.lfo_spread = (uint8_t)(rnd_next(&s) % 101u);
@@ -1420,6 +1422,7 @@ static void app_main(void)
         e = fm1_enc_take(ENC_ALGORITHM);
         if (e) {
             pat.engine = (uint8_t)step_clamp(pat.engine, e, 0, ENGINES - 1);
+            if (pat.engine != ENG_CHOIR && pat.lfo_target == LT_VOWEL) pat.lfo_target = LT_TONE;   /* (the vowel's LFO: the tone's) */
             put_str(put_str(msg, "VOICE: "), engine_names[pat.engine]);
             say(msg);
         }

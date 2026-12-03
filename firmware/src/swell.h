@@ -27,8 +27,8 @@ static const char *const engine_names[ENGINES] = {"GLASS", "CLOUD", "CHOIR"};
 static const char *const engine_char_names[ENGINES] = {"SHINE", "WIDTH", "VOWEL"};
 static const char *const engine_tone_names[ENGINES] = {"TONE", "TONE", "AIR"};
 
-enum { LT_VIBRATO, LT_TREMOLO, LT_TONE, LT_SWELLS, LFO_TARGETS };
-static const char *const lfo_target_names[LFO_TARGETS] = {"VIBRATO", "TREMOLO", "TONE", "SWELLS"};
+enum { LT_VIBRATO, LT_TREMOLO, LT_TONE, LT_SWELLS, LT_VOWEL, LFO_TARGETS };   /* (VOWEL: the CHOIR's; elsewhere TONE) */
+static const char *const lfo_target_names[LFO_TARGETS] = {"VIBRATO", "TREMOLO", "TONE", "SWELLS", "VOWEL"};
 
 /* ------------------------------------------------------------------------------------------- the sound patch */
 typedef struct {
@@ -260,7 +260,8 @@ static void string_render(string_t *s, uint32_t k, int32_t *outl, int32_t *outr,
     if (!s->env && !s->env_prev) { s->level_now = 0; return; }
     s->level_now = s->env >> 9;
 
-    int32_t tone = clampi(tone_q15 + (pat.lfo_target == LT_TONE ? lfo_v / 2 : 0), 0, 32767);
+    uint8_t to_tone = pat.lfo_target == LT_TONE || (pat.lfo_target == LT_VOWEL && pat.engine != ENG_CHOIR);
+    int32_t tone = clampi(tone_q15 + (to_tone ? lfo_v / 2 : 0), 0, 32767);
     int32_t amp = (int32_t)(((int64_t)s->vel * lfo_amp) >> 15);   /* the pick's weight, the tremolo */
     int32_t e0 = s->env_prev >> 9, de0 = ((s->env >> 9) - e0) / (int32_t)h;   /* Q15 */
     int32_t e = (amp * e0) >> 15, de = (amp * de0) >> 15;   /* the level a sample */
@@ -399,14 +400,6 @@ static void strings_block(int32_t *out, uint32_t frames)
     uint8_t muting = mute_seq != mute_seen;
     if (muting) mute_seen = mute_seq;
     uint8_t choir = pat.engine == ENG_CHOIR;
-    if (choir) {                                /* the vowel, once a block for all six */
-        uint32_t v = (uint32_t)chr_q15 * 4u, a = v >> 15, fr = v & 32767u;
-        if (a > 3u) { a = 3u; fr = 32767u; }
-        for (uint32_t j = 0; j < 3u; j++) {
-            uint32_t hz = vowels[a][j] + (uint32_t)(((int32_t)vowels[a + 1u][j] - (int32_t)vowels[a][j]) * (int32_t)fr >> 15);
-            formant_f[j] = svf_f_half(hz_inc(hz) << 1);   /* (at the half rate) */
-        }
-    }
 
     for (uint32_t b = 0; b < frames; b += SUB) {
         uint32_t n = frames - b < SUB ? frames - b : SUB, h = (n + 1u) >> 1;
@@ -427,6 +420,16 @@ static void strings_block(int32_t *out, uint32_t frames)
         int32_t depth = lfo_on_now ? pat.lfo_depth * 327 : 0;
         for (uint32_t i = 0; i < h; i++) bl[i] = br[i] = 0;
         int32_t trem_all = 32767;
+        if (choir) {                            /* the vowel, for all six: VOWEL, and the LFO on it (two vowels either way) */
+            int32_t vq = chr_q15;
+            if (pat.lfo_target == LT_VOWEL) vq += (int32_t)(((int64_t)sinq(lfo_ph) * depth) >> 16);
+            uint32_t v = (uint32_t)clampi(vq, 0, 32767) * 4u, a = v >> 15, fr = v & 32767u;
+            if (a > 3u) { a = 3u; fr = 32767u; }
+            for (uint32_t j = 0; j < 3u; j++) {
+                uint32_t hz = vowels[a][j] + (uint32_t)(((int32_t)vowels[a + 1u][j] - (int32_t)vowels[a][j]) * (int32_t)fr >> 15);
+                formant_f[j] = svf_f_half(hz_inc(hz) << 1);   /* (at the half rate) */
+            }
+        }
         for (uint32_t k = 0; k < STRINGS; k++) {
             string_t *s = &str[k];
             if (s->wait_on) {

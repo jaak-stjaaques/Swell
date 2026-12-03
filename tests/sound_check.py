@@ -105,6 +105,14 @@ def scenarios():
         s.page(EDIT)
         for _ in range(25): s.enc(K2, 2).wait(120)
         out[f"{name} {('SHINE', 'WIDTH', 'VOWEL')[e]} swept"] = s
+        # the LFO on VOWEL (the CHOIR's; the others: TONE), fast and deep, slow and deep
+        s = Script().setup(e, chr=50)
+        s.page(LFO).enc(K1, 10).enc(K2, -60).enc(K2, 45).enc(K3, 60).enc(K4, 50)
+        s.page(HOME).down(OCT_DN)
+        chords(s, [MID, HI | LO], 2500)
+        s.page(LFO).enc(K2, -20)
+        chords(s, [MID], 3000)
+        out[f"{name} LFO on {('TONE', 'TONE', 'VOWEL')[e]}"] = s
         # every effect at its most, a long chord, then its tail
         s = Script().setup(e, fx={"echo": 100, "hall": 100, "shimmer": 100, "feedback": 90, "size": 100, "dry": 100})
         s.down(OCT_DN)
