@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5
+
+- HOME: a new SHAPE, **OPEN G**: the open G tuning, D G D G B D (the fifth under the root). On a G it plays exactly
+  those notes, on any other key the same shape. The chord's name takes its root from the string on the root, not from
+  the lowest one, so OPEN G on G reads G (not G/D).
+
 ## 0.1.4
 
 - HOME: the inlay dots back to their first size, with 0.1.3's brightness.

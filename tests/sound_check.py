@@ -95,7 +95,7 @@ def scenarios():
         s = Script().setup(e, tone=60, chr=30)
         s.page(HOME).enc(K2, 25)
         s.down(OCT_DN)
-        for sh in range(11):
+        for sh in range(12):
             s.page(HOME).enc(K1, -20).enc(K1, sh)
             s.keys(1 << (sh * 2 + 2)).wait(500).down(OCT_UP).wait(400).up(OCT_UP).wait(200)
         out[f"{name} shapes, glide, bends"] = s

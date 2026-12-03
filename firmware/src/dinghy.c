@@ -138,9 +138,10 @@ static const struct { const char *name; int8_t step[STRINGS]; } shapes[] = {
     {"FIFTHS", {0, 4, 8, 12, 16, 20}},
     {"QUARTAL", {0, 3, 6, 9, 12, 15}},
     {"OCTAVES", {0, 0, 7, 7, 14, 14}},
+    {"OPEN G", {-3, 0, 4, 7, 9, 11}},           /* (the open G tuning, D G D G B D: the fifth under the root) */
 };
 #define SHAPES (sizeof shapes / sizeof shapes[0])
-enum { SH_OPEN, SH_ADD9, SH_SUS2, SH_SUS4, SH_SEVENTH, SH_NINTH, SH_SIXNINE, SH_E9, SH_FIFTHS, SH_QUARTAL, SH_OCTAVES };
+enum { SH_OPEN, SH_ADD9, SH_SUS2, SH_SUS4, SH_SEVENTH, SH_NINTH, SH_SIXNINE, SH_E9, SH_FIFTHS, SH_QUARTAL, SH_OCTAVES, SH_OPEN_G };
 
 static const int8_t bend_semis[] = {-2, -1, 1, 2, 3, 4, 0};
 static const char *const bend_names[] = {"DOWN 1 STEP", "DOWN 1/2", "UP 1/2", "UP 1 STEP", "UP 1 1/2", "UP 2 STEPS", "NEXT NOTE"};
@@ -185,7 +186,7 @@ static int32_t bend_size_for(const int32_t *p)  /* the bent string's bend, Q8 */
     return clampi(np - q, 64, 4 * 256);
 }
 
-/* a chord's name, from what the strings sound: the root is the lowest string's note */
+/* a chord's name, from what the strings sound: the root is the note of the string on the shape's step 0 */
 static const struct { uint16_t mask; const char *suffix; } chord_kinds[] = {
     {0x091, ""}, {0x089, "m"}, {0x085, "sus2"}, {0x0A1, "sus4"}, {0x891, "maj7"}, {0x489, "m7"}, {0x491, "7"},
     {0x095, "add9"}, {0x08D, "m(add9)"}, {0x895, "maj9"}, {0x48D, "m9"}, {0x495, "9"}, {0x291, "6"}, {0x289, "m6"},
@@ -194,13 +195,15 @@ static const struct { uint16_t mask; const char *suffix; } chord_kinds[] = {
     {0x0D1, "add#11"}, {0x449, "m7b5"}, {0x249, "dim7"}, {0x481, "7no3"}, {0x881, "maj7no3"}, {0xA95, "maj13"},
     {0x4A5, "9sus4"}, {0x2A1, "6sus4"}, {0x8D5, "maj9#11"}, {0x0B1, "add4"}, {0x0A9, "m(add4)"}, {0x4AD, "m11"},
     {0x4A9, "m7add4"}, {0x88D, "m(maj9)"}, {0x889, "m(maj7)"}, {0x2A5, "6/9sus4"}, {0x4B1, "7add4"},
-    {0x285, "6sus2"}, {0x0C5, "sus2#11"}, {0x0C1, "(b5)"}, {0x08B, "m(b9)"}, {0x093, "(b9)"}, {0x449 | 0x004, "m9b5"},
+    {0x285, "6sus2"}, {0x0C5, "sus2#11"}, {0x0C1, "sus#4"}, {0x08B, "m(b9)"}, {0x093, "(b9)"}, {0x449 | 0x004, "m9b5"},
     {0x495 | 0x200, "13"}, {0x48D | 0x200, "m13"}, {0x491 | 0x200, "7/6"}, {0x105, "aug sus2"}, {0x895 | 0x200, "maj13"},
 };
 
 static char *chord_name(char *b, const int32_t *p)
 {
-    int32_t root = (p[0] + 128) >> 8;
+    uint32_t ri = 0;                            /* the root: the string on step 0 (OPEN G: the second, the fifth under it) */
+    while (ri < STRINGS - 1u && shapes[pat.shape % SHAPES].step[ri]) ri++;
+    int32_t root = (p[ri] + 128) >> 8;
     uint32_t mask = 0;
     for (uint32_t i = 0; i < STRINGS; i++) mask |= 1u << ((((p[i] + 128) >> 8) - root + 1200) % 12);
     char *q = put_str(b, pc_names[(root + 1200) % 12]);

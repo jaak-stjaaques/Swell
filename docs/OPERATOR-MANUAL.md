@@ -1,6 +1,6 @@
 # SWELL operator manual
 
-SWELL 0.1.4 for the M‑VAVE FM‑1. A pedal steel for ambient music: six strings, a bender, a volume pedal.
+SWELL 0.1.5 for the M‑VAVE FM‑1. A pedal steel for ambient music: six strings, a bender, a volume pedal.
 
 ## The idea in one minute
 
@@ -77,7 +77,7 @@ note shows bottom right: `C5>D5`. The title is the **chord's name**, amber while
 
 | Knob | | |
 | --- | --- | --- |
-| 1 | **SHAPE** | How the six strings are voiced: OPEN, ADD NINE, SUS TWO, SUS FOUR, SEVENTH, NINTH, SIX NINE, E9 STEEL (the pedal steel's own tuning), FIFTHS, QUARTAL, OCTAVES |
+| 1 | **SHAPE** | How the six strings are voiced: OPEN, ADD NINE, SUS TWO, SUS FOUR, SEVENTH, NINTH, SIX NINE, E9 STEEL (the pedal steel's own tuning), FIFTHS, QUARTAL, OCTAVES, **OPEN G** (the slide guitar's open G tuning, D G D G B D: the fifth under the root; on a G it is exactly those notes, on any other root the same shape) |
 | 2 | **GLIDE** | OFF: a new chord is struck. Otherwise each string slides to its new note, in 26 ms .. 3.8 s |
 | 3 | **BEND** | How far OCT+ pulls the string: DOWN 1 STEP, DOWN 1/2, UP 1/2, **UP 1 STEP** (a whole step, the B‑bender), UP 1 1/2, UP 2 STEPS, or **NEXT NOTE** (up to the next note of the scale: never out of key) |
 | 4 | **BEND TIME** | How long the lever takes to travel: 20 ms (a snap) .. 2 s (a slow cry) |
