@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- HOME: the neck's inlay dots (3, 5, 7, 9, 12) are larger and brighter, clear on the wood, still under the finger dots.
+
 ## 0.1.2
 
 - With the CHOIR, the LFO's TARGET has **VOWEL**: the LFO moves the choir's vowel, up to two vowels either way (one vowel

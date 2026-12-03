@@ -19,7 +19,6 @@
 4300 shot
 4500 btnup 1
 5000 btn 8
-5100 btn 8
 5200 keys 0x80
 6300 shot
 6400 btn 8
