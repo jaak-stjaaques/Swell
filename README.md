@@ -39,7 +39,7 @@ is not a guitar model: its three voices are glass, cloud and choir.
 
 [Read the operator manual](docs/OPERATOR-MANUAL.md) · [Credits and licenses](LICENSING.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.1** builds as `swell.fwsc` (a tagged release: `swell-0.1.fwsc`). The host tests pass. It has **not yet
+**Version 0.1** builds as `swell_0.1.fwsc` (on the `build` branch; a tagged release: `swell-0.1.fwsc`). The host tests pass. It has **not yet
 been installed on a physical FM‑1**.
 
 ## Build

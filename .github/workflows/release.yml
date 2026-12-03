@@ -64,7 +64,8 @@ jobs:
       - name: The latest build on the branch `build` (main only; the FM-1 package, replaced each time)
         if: github.ref == 'refs/heads/main'
         run: |
-          mkdir -p latest && cp build/swell.fwsc latest/
+          V=$(sed -n 's/^VERSION = "\([^"]*\)".*/\1/p' tools/build.py)
+          mkdir -p latest && cp build/swell.fwsc "latest/swell_$V.fwsc"
           cd latest
           git init -q -b build
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add .
