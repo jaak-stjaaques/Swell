@@ -1,6 +1,6 @@
 # SWELL operator manual
 
-SWELL 0.1.3 for the M‑VAVE FM‑1. A pedal steel for ambient music: six strings, a bender, a volume pedal.
+SWELL 0.1.4 for the M‑VAVE FM‑1. A pedal steel for ambient music: six strings, a bender, a volume pedal.
 
 ## The idea in one minute
 

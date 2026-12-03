@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- HOME: the inlay dots back to their first size, with 0.1.3's brightness.
+
 ## 0.1.3
 
 - HOME: the neck's inlay dots (3, 5, 7, 9, 12) are larger and brighter, clear on the wood, still under the finger dots.

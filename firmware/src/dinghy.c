@@ -507,7 +507,7 @@ static void midi_cc(uint32_t n, uint32_t v)
 #define C_WOOD RGB(38, 28, 26)
 #define C_FRET RGB(126, 130, 140)
 #define C_NUT RGB(222, 214, 196)
-#define C_INLAY RGB(132, 122, 108)              /* (mother of pearl: clear on the wood, under the finger dots) */
+#define C_INLAY RGB(132, 122, 108)              /* (mother of pearl: clear on the wood, small, under the finger dots) */
 #define UI_LEFT 15u
 #define UI_WIDTH 210u
 #define UI_FOOTER_Y 218u
@@ -712,8 +712,8 @@ static void draw_neck_pic(uint32_t now)
     else cv_rect(10, top - 4, 1, bot - top + 9, C_FRET);
     for (uint32_t i = 1; i <= 12u; i++) {      /* the inlays: 3 5 7 9, two at 12 (and again above it) */
         int32_t f = neck_from + (int32_t)i, m = f % 12, x = (fret_x[i - 1] + fret_x[i]) / 2;
-        if (m == 3 || m == 5 || m == 7 || m == 9) cv_disc(x, (top + bot) / 2, 3, C_INLAY);
-        if (m == 0 && f) { cv_disc(x, top + gap + gap / 2, 3, C_INLAY); cv_disc(x, bot - gap - gap / 2, 3, C_INLAY); }
+        if (m == 3 || m == 5 || m == 7 || m == 9) cv_disc(x, (top + bot) / 2, 2, C_INLAY);
+        if (m == 0 && f) { cv_disc(x, top + gap + gap / 2, 2, C_INLAY); cv_disc(x, bot - gap - gap / 2, 2, C_INLAY); }
     }
     char b[8];
     put_num(b, neck_from + 1, 0);

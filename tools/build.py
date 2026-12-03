@@ -63,7 +63,7 @@ SCREEN_NAME = "SWELL"               # the update loader's screen (FM-1, ldr_scre
 SCREEN_COLOUR = 0xFDAA              # the swell amber, #FFB454
 FM1_PRODUCT = "FM-1_629047"         # SWELL keeps this identity across releases
 PRODUCT = FM1_PRODUCT
-VERSION = "0.1.3"                   # APP_VER (a release build: --release X.Y)
+VERSION = "0.1.4"                   # APP_VER (a release build: --release X.Y)
 # SWELL's versions count up in the last place: 0.1, 0.1.1, 0.1.2 ... The `build` branch keeps swell_VERSION.fwsc.
 
 
