@@ -187,14 +187,46 @@ static inline int32_t saw_blep(uint32_t ph, uint32_t inc, uint32_t rinv)   /* a 
 
 /* the vowels: U O A E I, F1 F2 F3 in Hz */
 static const uint16_t vowels[5][3] = {{320, 800, 2300}, {450, 830, 2600}, {730, 1090, 2440}, {530, 1840, 2480}, {290, 2250, 2950}};
-static uint32_t formant_f[3];                   /* Q15, this block */
-static int32_t formant_g[3] = {32767, 16000, 9000};
+static uint32_t formant_f[3];                   /* Q15, this block (the half rate) */
+static const int32_t formant_g[3] = {32767, 14000, 8000};
+#define FORMANT_Q 5000                          /* the damping, Q15: a Q of ~6.5 */
+static int32_t formant_z[2][3][2];              /* L and R: the three formants, low-pass and band-pass */
 
-static uint32_t hz_inc(uint32_t hz) { return hz * 97392u; }   /* Hz -> the phase step (2^32 / 44100 = 97391.5) */
+static uint32_t hz_inc(uint32_t hz) { return hz * 97392u; }   /* Hz -> the phase step at 44.1 kHz (2^32 / 44100) */
 
-/* one string, a block: its sound (times its envelope) added into L and R */
+/* ---- the sound check (tests/sound_check.py): every time a value hits a hard limit inside, it is counted */
+#ifdef SOUND_CHECK
+#include <stdio.h>
+enum { SAT_CLOUD, SAT_CHOIR, SAT_MIX, SAT_ECHO, SAT_HALL, SAT_SHIMMER, SAT_OUT, SATS };
+static uint32_t sat_n[SATS];
+static int32_t sat_clamp(int32_t v, int32_t lo, int32_t hi, uint32_t i)
+{
+    if (v < lo || v > hi) { sat_n[i]++; return v < lo ? lo : hi; }
+    return v;
+}
+__attribute__((destructor)) static void sat_report(void)
+{
+    static const char *const names[SATS] = {"cloud", "choir", "mix", "echo+hall", "-", "shimmer", "out"};
+    for (uint32_t i = 0; i < SATS; i++) fprintf(stderr, "SAT %s %u\n", names[i], sat_n[i]);
+}
+#define SATCLAMP(v, lo, hi, i) sat_clamp(v, lo, hi, i)
+#else
+#define SATCLAMP(v, lo, hi, i) clampi(v, lo, hi)
+#endif
+
+/* The strings sound at half the rate, 22.05 kHz (the FM-1's processor gets a break: none of the three voices needs
+ * more than 10 kHz), and are drawn back up to 44.1 kHz after. Each voice gives a string about +-16000 at its loudest
+ * (before its envelope), so six strings together keep their headroom. */
+#define HALF_FS_INC(p) (pitch_inc(p) << 1)      /* the phase step a half-rate sample */
+static uint32_t svf_f_half(uint32_t inc2)       /* an SVF's f at the half rate: up to ~3.7 kHz (it stays stable) */
+{
+    if (inc2 > 0x2A000000u) inc2 = 0x2A000000u;
+    return (uint32_t)sinq(inc2 >> 1) * 2u;
+}
+
+/* one string, a block of h half-rate samples: its sound (times its envelope) added into L and R */
 static uint32_t lfo_ph;
-static void string_render(string_t *s, uint32_t k, int32_t *outl, int32_t *outr, uint32_t n, int32_t lfo_v, int32_t lfo_amp)
+static void string_render(string_t *s, uint32_t k, int32_t *outl, int32_t *outr, uint32_t h, int32_t lfo_v, int32_t lfo_amp)
 {
     /* ---- the pitch: the slide, the bender, the drift, the vibrato */
     if (s->gstep) {
@@ -206,6 +238,7 @@ static void string_render(string_t *s, uint32_t k, int32_t *outl, int32_t *outr,
     s->drift_ph += s->drift_inc;
     p += (sinq(s->drift_ph) * drift_q8) >> 15;
     if (pat.lfo_target == LT_VIBRATO) p += (lfo_v * 60) >> 15;   /* (up to ~a quarter tone, by DEPTH) */
+    p = clampi(p, 12 * 256, 118 * 256);         /* (C0 .. A#8: under the half rate's 11 kHz) */
     str_pitch_now[k] = p;
 
     /* ---- the envelope (a block; the level is drawn as a line across it) */
@@ -228,25 +261,30 @@ static void string_render(string_t *s, uint32_t k, int32_t *outl, int32_t *outr,
     s->level_now = s->env >> 9;
 
     int32_t tone = clampi(tone_q15 + (pat.lfo_target == LT_TONE ? lfo_v / 2 : 0), 0, 32767);
-    int32_t amp = mul15(s->vel, lfo_amp);       /* the pick's weight, the tremolo */
-    int32_t e0 = s->env_prev >> 9, de0 = ((s->env >> 9) - e0) / (int32_t)n;   /* Q15 */
-    int32_t e = (amp * e0) >> 15, de = (amp * de0) >> 15;   /* the level a frame: the envelope x the pick x the tremolo */
+    int32_t amp = (int32_t)(((int64_t)s->vel * lfo_amp) >> 15);   /* the pick's weight, the tremolo */
+    int32_t e0 = s->env_prev >> 9, de0 = ((s->env >> 9) - e0) / (int32_t)h;   /* Q15 */
+    int32_t e = (amp * e0) >> 15, de = (amp * de0) >> 15;   /* the level a sample */
     int32_t gl = s->gl, gr = s->gr;
+    uint32_t inc = HALF_FS_INC(p);
 
     switch (pat.engine) {
     case ENG_GLASS: {
-        /* two-operator FM. The modulator at SHINE's ratio (1 .. 4: past 1 the steps between are bells and glass),
-         * its depth TONE, and at the pick a bright burst that dies in a third of a second */
-        uint32_t inc = pitch_inc(p), ratio = 65536u + (uint32_t)chr_q15 * 3u * 2u;   /* Q16 1..4 */
-        uint32_t minc = (uint32_t)(((uint64_t)inc * ratio) >> 16);
+        /* two-operator FM. The modulator at SHINE's ratio (1 .. 4: between the whole numbers, bells and glass), its
+         * depth TONE, and at the pick a bright burst that dies in a fifth of a second. Up high the depth comes down,
+         * so nothing folds back over the half rate's 11 kHz */
+        uint32_t ratio = 65536u + (uint32_t)chr_q15 * 6u;   /* Q16 1..4 */
+        uint64_t m64 = ((uint64_t)inc * ratio) >> 16;
         s->mod_env -= s->mod_env >> 9;          /* (~0.2 s) */
         int32_t index = (tone * 3 >> 1) + (s->mod_env >> 1);   /* Q15: 0 .. ~2 radians */
-        int32_t iq = (int32_t)(((int64_t)index * 20860) >> 17);   /* x 2^32 / 2 pi, / 4 (see below) */
-        for (uint32_t i = 0; i < n; i++) {
+        if (p > 72 * 256) index = (int32_t)(((int64_t)index * clampi(32767 - (p - 72 * 256) * 32767 / (30 * 256), 0, 32767)) >> 15);
+        if (m64 >= 0x7FFFFFFFu) { index = 0; m64 = 0; }
+        uint32_t minc = (uint32_t)m64;
+        int32_t iq = (int32_t)(((int64_t)index * 20860) >> 17);   /* x 2^32 / 2 pi, / 4 (below: << 2) */
+        for (uint32_t i = 0; i < h; i++) {
             s->mph += minc;
             uint32_t dev = (uint32_t)(sinq(s->mph) * iq) << 2;
             s->ph[0] += inc;
-            int32_t v = (sinq(s->ph[0] + dev) * e) >> 15;
+            int32_t v = (sinq(s->ph[0] + dev) * e) >> 16;   /* (+-16000) */
             outl[i] += (v * gl) >> 15;
             outr[i] += (v * gr) >> 15;
             e += de;
@@ -254,48 +292,40 @@ static void string_render(string_t *s, uint32_t k, int32_t *outl, int32_t *outr,
         break;
     }
     case ENG_CLOUD: {
-        /* three saws, WIDTH apart (up to ~a quarter tone), into a two-pole low-pass that follows the note (TONE) */
-        int32_t w = (chr_q15 * 26) >> 15;       /* Q8 semitones: 0 .. 0.1 */
-        for (uint32_t o = 0; o < 3u; o++) {
-            uint32_t inc = pitch_inc(p + (int32_t)(o - 1u) * (w * 3));
-            s->inc[o] = inc;
-            s->rinv[o] = 0xFFFFFFFFu / ((inc >> 15) ? (inc >> 15) : 1u);
-        }
-        uint32_t f = svf_f(pitch_inc(p + 3072 + ((tone * 3) >> 3)));   /* the cut-off: 1 .. 5 octaves over the note */
+        /* two saws, WIDTH apart (up to a third of a semitone either side), into a two-pole low-pass that follows the
+         * note (TONE: one to five octaves over it, at most ~3.7 kHz). Six strings: twelve saws, a cloud */
+        uint32_t w4 = (uint32_t)(chr_q15 * 78) >> 17;   /* the outer saws' offset, in 1/768 octave (up to 0.3 semitone) */
+        uint32_t up = exp2_q30[w4] >> 14, dn = exp2_q30[768u - w4] >> 15;   /* Q16: 2^(+x), 2^(-x) */
+        uint32_t i0 = (uint32_t)(((uint64_t)inc * dn) >> 16), i1 = (uint32_t)(((uint64_t)inc * up) >> 16);
+        uint32_t r0 = 0xFFFFFFFFu / ((i0 >> 15) ? (i0 >> 15) : 1u), r1 = 0xFFFFFFFFu / ((i1 >> 15) ? (i1 >> 15) : 1u);
+        uint32_t p0 = s->ph[0], p1 = s->ph[1];
+        int32_t f = (int32_t)svf_f_half(HALF_FS_INC(p + 3072 + ((tone * 3) >> 3)));
         int32_t lp = s->lp, bp = s->bp, q = 22000;
-        for (uint32_t i = 0; i < n; i++) {
-            int32_t x = 0;
-            for (uint32_t o = 0; o < 3u; o++) { s->ph[o] += s->inc[o]; x += saw_blep(s->ph[o], s->inc[o], s->rinv[o]); }
-            x >>= 2;
-            lp += (bp * (int32_t)f) >> 15;
-            int32_t hp = clampi(x - lp - ((bp * q) >> 15), -80000, 80000);
-            bp = clampi(bp + ((hp * (int32_t)f) >> 15), -60000, 60000);
-            int32_t v = (clampi(lp, -60000, 60000) * e) >> 15;
+        for (uint32_t i = 0; i < h; i++) {
+            p0 += i0; p1 += i1;
+            int32_t x = (saw_blep(p0, i0, r0) + saw_blep(p1, i1, r1)) >> 2;   /* (+-16384) */
+            lp += (bp * f) >> 15;
+            int32_t hp = SATCLAMP(x - lp - ((bp * q) >> 15), -60000, 60000, SAT_CLOUD);   /* (the one limit: never reached) */
+            bp += (hp * f) >> 15;
+            int32_t v = (lp * e) >> 15;
             outl[i] += (v * gl) >> 15;
             outr[i] += (v * gr) >> 15;
             e += de;
         }
         s->lp = lp; s->bp = bp;
+        s->ph[0] = p0; s->ph[1] = p1;
         break;
     }
     default: {
-        /* a saw (the voice) and some breath (AIR), into three formant band-passes: the vowel (VOWEL, U O A E I) */
-        uint32_t inc = pitch_inc(p), rinv = 0xFFFFFFFFu / ((inc >> 15) ? (inc >> 15) : 1u);
-        int32_t air = tone >> 2, q = 5000;
-        for (uint32_t i = 0; i < n; i++) {
+        /* CHOIR: here only the voice itself, a saw and some breath (AIR); the vowel's three formants shape all six
+         * strings together, after (strings_block) */
+        uint32_t rinv = 0xFFFFFFFFu / ((inc >> 15) ? (inc >> 15) : 1u);
+        int32_t air = tone >> 2;
+        for (uint32_t i = 0; i < h; i++) {
             s->ph[0] += inc;
             s->nz = s->nz * 1664525u + 1013904223u;
             int32_t x = saw_blep(s->ph[0], inc, rinv) / 2 + (((int32_t)(s->nz >> 16) - 32768) * air >> 15);
-            int32_t y = 0;
-            for (uint32_t j = 0; j < 3u; j++) {
-                int32_t *z = s->f[j];
-                z[0] += (int32_t)(((int64_t)z[1] * formant_f[j]) >> 15);
-                int32_t hp = x - z[0] - ((z[1] * q) >> 15);
-                z[1] += (int32_t)(((int64_t)hp * formant_f[j]) >> 15);
-                y += (z[1] * formant_g[j]) >> 15;
-            }
-            y = clampi(y, -60000, 60000) / 2;
-            int32_t v = (y * e) >> 15;
+            int32_t v = (x * e) >> 15;          /* (+-16000 + the breath) */
             outl[i] += (v * gl) >> 15;
             outr[i] += (v * gr) >> 15;
             e += de;
@@ -303,6 +333,15 @@ static void string_render(string_t *s, uint32_t k, int32_t *outl, int32_t *outr,
         break;
     }
     }
+}
+
+static inline int32_t formant(int32_t *z, int32_t x, uint32_t j)   /* one band-pass (Chamberlin), its peak ~ x */
+{
+    x = (x * FORMANT_Q) >> 15;                  /* (scaled by the damping: at the centre it comes out as loud) */
+    z[0] += (int32_t)(((int64_t)z[1] * formant_f[j]) >> 15);
+    int32_t hp = x - z[0] - (int32_t)(((int64_t)z[1] * FORMANT_Q) >> 15);
+    z[1] = SATCLAMP(z[1] + (int32_t)(((int64_t)hp * formant_f[j]) >> 15), -200000, 200000, SAT_CHOIR);   /* (never reached) */
+    return z[1];
 }
 
 /* ---------------------------------------------------------------------------------- the picking hand (ISR) */
@@ -329,7 +368,7 @@ static void arp_block(uint32_t n)
     for (uint32_t i = 0; i < STRINGS; i++) {
         if (!(mask >> i & 1u)) continue;
         int32_t thumb = i < 3u;                 /* the thumb on the bass strings: heavier */
-        int32_t vel = thumb ? 30000 : 23000;
+        int32_t vel = thumb ? 31000 : 26000;
         vel += (int32_t)((rnd_next(&arp_rnd) & 255u) - 128u) * 40 * (int32_t)feel / 256;
         string_t *s = &str[i];
         string_strike(s, s->target, clampi(vel, 6000, 32767));
@@ -344,7 +383,7 @@ static uint32_t scope_hold;
 
 static void strings_block(int32_t *out, uint32_t frames)
 {
-    static int32_t bl[SUB], br[SUB];
+    static int32_t bl[SUB / 2u + 1u], br[SUB / 2u + 1u], last_l, last_r;
     if (chord_seq != chord_seen) { chord_seen = chord_seq; chord_take(); }
     if (release_seq != release_seen) {
         release_seen = release_seq;
@@ -359,17 +398,18 @@ static void strings_block(int32_t *out, uint32_t frames)
     }
     uint8_t muting = mute_seq != mute_seen;
     if (muting) mute_seen = mute_seq;
-    if (pat.engine == ENG_CHOIR) {              /* the vowel, once a block for all six */
+    uint8_t choir = pat.engine == ENG_CHOIR;
+    if (choir) {                                /* the vowel, once a block for all six */
         uint32_t v = (uint32_t)chr_q15 * 4u, a = v >> 15, fr = v & 32767u;
         if (a > 3u) { a = 3u; fr = 32767u; }
         for (uint32_t j = 0; j < 3u; j++) {
             uint32_t hz = vowels[a][j] + (uint32_t)(((int32_t)vowels[a + 1u][j] - (int32_t)vowels[a][j]) * (int32_t)fr >> 15);
-            formant_f[j] = svf_f(hz_inc(hz));
+            formant_f[j] = svf_f_half(hz_inc(hz) << 1);   /* (at the half rate) */
         }
     }
 
     for (uint32_t b = 0; b < frames; b += SUB) {
-        uint32_t n = frames - b < SUB ? frames - b : SUB;
+        uint32_t n = frames - b < SUB ? frames - b : SUB, h = (n + 1u) >> 1;
         arp_block(n);
         /* the bender: an eased lever (it starts and stops gently, as a pedal does) */
         int32_t want = bend_held ? 32767 : bend_wheel_q15;
@@ -385,7 +425,7 @@ static void strings_block(int32_t *out, uint32_t frames)
         /* the LFO: one sine, each string SPREAD further along it */
         lfo_ph += lfo_inc * n;
         int32_t depth = lfo_on_now ? pat.lfo_depth * 327 : 0;
-        for (uint32_t i = 0; i < n; i++) bl[i] = br[i] = 0;
+        for (uint32_t i = 0; i < h; i++) bl[i] = br[i] = 0;
         int32_t trem_all = 32767;
         for (uint32_t k = 0; k < STRINGS; k++) {
             string_t *s = &str[k];
@@ -395,21 +435,37 @@ static void strings_block(int32_t *out, uint32_t frames)
             }
             if (muting) { s->stage = ST_RELEASE; s->wait_on = 0; s->damp = 1; }
             uint32_t ph = lfo_ph + k * (uint32_t)pat.lfo_spread * 7158278u;   /* (100: 1/6 of a cycle a string) */
-            int32_t lv = mul15(sinq(ph), depth);
+            int32_t lv = (int32_t)(((int64_t)sinq(ph) * depth) >> 15);
             int32_t amp = pat.lfo_target == LT_TREMOLO ? 32767 - ((lv + depth) >> 1) * 3 / 4 : 32767;
-            string_render(s, k, bl, br, n, lv, amp);
+            string_render(s, k, bl, br, h, lv, amp);
         }
-        if (pat.lfo_target == LT_SWELLS) {      /* the LFO on the pedal: slow waves of loudness */
-            trem_all = 32767 - mul15((mul15(sinq(lfo_ph), depth) + depth) >> 1, 32767);
-        }
+        if (choir)                              /* the vowel: three formants over all six strings, L and R */
+            for (uint32_t i = 0; i < h; i++) {
+                int32_t yl = 0, yr = 0;
+                for (uint32_t f = 0; f < 3u; f++) {
+                    yl += (formant(formant_z[0][f], bl[i], f) * formant_g[f]) >> 15;
+                    yr += (formant(formant_z[1][f], br[i], f) * formant_g[f]) >> 15;
+                }
+                bl[i] = yl; br[i] = yr;
+            }
+        if (pat.lfo_target == LT_SWELLS)        /* the LFO on the pedal: slow waves of loudness */
+            trem_all = 32767 - ((((int32_t)(((int64_t)sinq(lfo_ph) * depth) >> 15)) + depth) >> 1);
         /* the pedal, an audio taper (squared), and its swells */
         int32_t g = (int32_t)(((int64_t)pedal_lv * pedal_lv) >> 15);
-        g = mul15(g, trem_all);
+        g = (int32_t)(((int64_t)g * trem_all) >> 15);
+        if (arp_run) g += g >> 2;               /* (picked: only a few strings at once, a little louder) */
+        /* back up to 44.1 kHz (each new sample, and the one halfway to it); the pedal */
         for (uint32_t i = 0; i < n; i++) {
-            int32_t l = mul15(bl[i], g), r = mul15(br[i], g);
-            out[2u * (b + i)] += l;
-            out[2u * (b + i) + 1u] += r;
+            uint32_t j = i >> 1;
+            int32_t l, r;
+            if (i & 1u) { l = bl[j]; r = br[j]; }
+            else { l = ((j ? bl[j - 1u] : last_l) + bl[j]) >> 1; r = ((j ? br[j - 1u] : last_r) + br[j]) >> 1; }
+            l = SATCLAMP(l, -120000, 120000, SAT_MIX);
+            r = SATCLAMP(r, -120000, 120000, SAT_MIX);
+            out[2u * (b + i)] += (l * (g >> 4)) >> 11;   /* (32 bits: 120000 x 2048 fits) */
+            out[2u * (b + i) + 1u] += (r * (g >> 4)) >> 11;
         }
+        last_l = bl[h - 1u]; last_r = br[h - 1u];
     }
     /* the scope (EDIT): what the strings play (after the pedal), from an upward zero crossing */
     if (++scope_hold >= 8u) {
@@ -432,5 +488,7 @@ static void strings_init(void)
         str[k].drift_inc = 9000u + k * 2311u;   /* ~0.1 .. 0.2 Hz, each its own */
         str[k].drift_ph = k * 0x2A000000u;
         str[k].nz = 0x1234567u + k * 7919u;
+        for (uint32_t o = 0; o < 3u; o++) str[k].ph[o] = (k * 3u + o) * 0x3C6EF372u;   /* (never all in step: no piled-up peaks) */
+        str[k].mph = k * 0x5A827999u;
     }
 }

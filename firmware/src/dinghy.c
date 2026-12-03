@@ -50,17 +50,23 @@ static void midi_cc(uint32_t n, uint32_t v);
 #include "kit_midi.h"
 
 /* ------------------------------------------------------------------------------------------------ the sound */
+#define OUT_KNEE 14000
 static int32_t output_level(int32_t sample)
 {
-    int32_t m = sample < 0 ? -sample : sample;  /* a soft ceiling (as LOOPHEADS) */
-    if (m > 20000) {
-        int32_t excess = m - 20000;
-        m = 20000 + 12000 * excess / (12000 + excess);
+    int32_t m = sample < 0 ? -sample : sample;  /* a soft ceiling: it should almost never be reached (sound_check.py) */
+    if (m > OUT_KNEE) {
+        int32_t excess = m - OUT_KNEE;
+        m = OUT_KNEE + 6000 * excess / (6000 + excess);   /* (never past 20000: the FM-1 is never clipped) */
+#ifdef SOUND_CHECK
+        sat_n[SAT_OUT]++;
+#endif
     }
     return sample < 0 ? -m : m;
 }
 
-static const int16_t engine_gain[ENGINES] = {9000, 17000, 19000};   /* Q15: six strings at once stay under the ceiling */
+/* Q15: each voice's level, so that six strings at once, at their loudest, stay under the ceiling with room to spare
+ * (PLUMB's loudness, about -19 dB under the FM-1's full scale). Measured by tests/sound_check.py */
+static const int16_t engine_gain[ENGINES] = {5200, 7600, 15200};
 
 static void app_audio(int32_t *out, uint32_t frames)
 {
@@ -242,18 +248,18 @@ static const patch_t factory[FACTORY] = {
      15, 60, 0, 2,          70, 50, 35, 8,          60, 30, 55, 80,  80, 0, 1, 0},
     {ENG_GLASS, 45, 30, 20, 10, SH_OPEN, 30, 3,     12, 4, 20, 75,  55, 20, LT_VIBRATO, 55,
      10, 40, 0, 2,          70, 50, 40, 6,          50, 0, 50, 65,   90, 0, 1, 0},
-    {ENG_CLOUD, 40, 50, 40, 0, SH_SIXNINE, 50, 3,   20, 4, 70, 85,  65, 60, LT_TONE, 30,
+    {ENG_CLOUD, 40, 50, 40, 0, SH_SIXNINE, 50, 3,   20, 4, 60, 85,  65, 75, LT_TONE, 30,
      40, 80, 0, 2,          70, 50, 20, 7,          70, 40, 40, 90,  70, 0, 1, 0},
     {ENG_CHOIR, 20, 30, 35, 30, SH_SUS2, 45, 3,     18, 4, 65, 85,  60, 50, LT_VIBRATO, 55,
      20, 70, 0, 2,          70, 50, 15, 7,          75, 25, 40, 90,  75, 0, 1, 0},
     {ENG_GLASS, 50, 10, 15, 0, SH_OPEN, 20, 3,      12, 4, 5, 75,   50, 100, LT_VIBRATO, 50,
-     0, 0, 0, 2,            72, 50, 30, 6,          45, 0, 40, 70,   90, 0, 0, 1},
-    {ENG_CLOUD, 55, 70, 50, 40, SH_FIFTHS, 60, 6,   25, 4, 75, 90,  70, 70, LT_SWELLS, 25,
-     50, 100, 0, 2,         70, 50, 25, 8,          80, 60, 50, 95,  60, 0, 1, 0},
+     0, 0, 0, 2,            80, 50, 30, 6,          45, 0, 40, 70,   90, 0, 0, 1},
+    {ENG_CLOUD, 55, 70, 50, 40, SH_FIFTHS, 60, 6,   25, 4, 75, 90,  70, 100, LT_SWELLS, 25,
+     25, 100, 0, 2,         70, 50, 25, 8,          80, 60, 50, 95,  60, 0, 1, 0},
     {ENG_GLASS, 30, 55, 20, 15, SH_ADD9, 35, 3,     15, 4, 10, 80,  55, 0, LT_VIBRATO, 50,
      12, 30, 0, 2,          70, 50, 50, 8,          55, 15, 55, 80,  90, 0, 1, 0},
-    {ENG_CLOUD, 60, 30, 30, 0, SH_SEVENTH, 40, 6,   20, 4, 30, 80,  60, 80, LT_TONE, 40,
-     30, 90, 5, 3,          75, 60, 35, 6,          60, 50, 45, 85,  75, 1, 1, 1},
+    {ENG_CLOUD, 60, 30, 30, 0, SH_SEVENTH, 40, 6,   20, 4, 30, 80,  60, 100, LT_TONE, 40,
+     30, 90, 5, 3,          95, 60, 35, 6,          60, 50, 45, 85,  75, 1, 1, 1},
 };
 static struct { uint32_t magic; patch_t user[USERS]; } store;
 #define PRESET_MAGIC 0x53575331u                /* "SWS1" */
@@ -337,18 +343,17 @@ static void sound_publish(void)
     drift_q8 = pat.drift * 51 / 100;
     arp_step_frames = 110250u * pick_div[pat.pick_rate % PICK_RATES] / bpm_now();
     /* the FX */
-    static uint32_t previous = ~0u;
     uint32_t bpm = bpm_now();
     shim_amount = pat.shimmer;
     shim_step = pat.rise ? 32768u : 65536u;
     dry_q15 = pat.dry * 327;
-    uint32_t state = bpm | (uint32_t)pat.echo_time << 9 | (uint32_t)pat.feedback << 13 | (uint32_t)pat.echo << 20;
+    echo_time = 22050u * 60u * echo_clocks[pat.echo_time % ECHOS] / (24u * bpm);   /* (at 22.05 kHz) */
+    echo_fb_q15 = pat.feedback * 80 * 327 / 90;   /* (90 % on the knob: 80 % in the loop) */
+    echo_mix_target = pat.echo * 327;
     uint32_t hs = (uint32_t)pat.hall | (uint32_t)pat.size << 8;
     static uint32_t hall_prev = ~0u;
-    if (hs != hall_prev) { hall_prev = hs; hall_configure(pat.hall != 0, (uint8_t)(40u + pat.size * 70u / 100u), 40, pat.hall); }
-    if (state == previous) return;
-    previous = state;
-    delay_configure(pat.echo != 0, delay_tempo_samples(bpm, echo_clocks[pat.echo_time % ECHOS]), pat.feedback, pat.echo);
+    if (hs != hall_prev) { hall_prev = hs; hall_configure(pat.hall != 0, (uint8_t)(30u + pat.size * 55u / 100u), 55, pat.hall); }
+    fx_trim_q15 = 32767 * 100 / (100 + (pat.echo + pat.hall + pat.shimmer) * 25 / 100);
 }
 
 /* ---------------------------------------------------------------------------------------------- playing */

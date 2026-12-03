@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.1
+
+What the first test on a real FM-1 found: the sound distorted, and the CHOIR glitched.
+
+- The levels, measured (`tests/sound_check.py`: every voice, every shape, the bends, the picking, every effect at its
+  most, the 8 sounds): about 9 dB quieter, as loud as PLUMB. Six strings at their loudest stay far under the FM-1's
+  ceiling; the soft limiter is never reached in any of them.
+- The CHOIR is rebuilt: its formant filters overloaded and cut the voice (the glitch). Now the three formants shape all
+  six strings together, at a level they cannot overload, and the vowels move cleanly.
+- The effects are 16-bit (they were 12-bit, LOOPHEADS' sampler grain) and bend softly instead of clipping; the echo's
+  repeats grow a little darker, its feedback stops at 80 %, the hall is a little shorter at its longest. The more
+  effects are turned up, the more everything is trimmed, so the loudness stays the same.
+- Lighter on the FM-1's processor (about 40 % less work with every effect on): the strings sound at 22 kHz, the echo
+  and the shimmer at 22 kHz, the hall at 11 kHz, no division a sample; CLOUD has two saws a string instead of three.
+- GLASS is gentler high up (no folded-back tones); picking is a little louder, as loud as a chord.
+- The sounds rebalanced: CLOUD PRAIRIE, FINGERPICKER, NORTHERN LIGHTS and TIDE POOL are as loud as the others.
+
 ## 0.1
 
 The first SWELL: a pedal steel for ambient music.

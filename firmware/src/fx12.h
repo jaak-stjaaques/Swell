@@ -16,9 +16,15 @@ static inline int32_t fx12_slew_mix(int32_t mix, int32_t target)
     return mix + (delta < -128 ? -128 : delta > 128 ? 128 : delta);
 }
 
+/* SWELL: the echo and the hall are no longer 12-bit (LOOPHEADS' old-sampler grain): the same int16 memory holds 16
+ * bits now, a sample goes in at half its size (FX_IN) with room to spare, and a loud one is bent softly over 16000
+ * instead of cut off at a hard edge. A pad held for minutes cannot pile up into distortion. */
+#define FX_IN 4                                 /* (LOOPHEADS: 16) */
 static inline int16_t fx12_quantize(int32_t sample)
 {
-    return (int16_t)(sample < -2048 ? -2048 : sample > 2047 ? 2047 : sample);
+    int32_t m = sample < 0 ? -sample : sample;
+    if (m > 16000) { m = 16000 + 16000 * (m - 16000) / (16000 + (m - 16000)); SATCLAMP(1, 0, 0, SAT_ECHO); }   /* (-> 32000 at the most) */
+    return (int16_t)(sample < 0 ? -m : m);
 }
 
 /* Run one step at `rate` (20 kHz for the delay, 10 kHz for the hall) when its sample time falls between two dry
@@ -42,7 +48,7 @@ static inline int fx12_input(fx12_clock_t *clock, int32_t dry, int32_t *input)
 
 static inline int32_t fx12_output(const fx12_clock_t *clock, int32_t previous, int32_t sample)
 {
-    return 16 * (previous + (sample - previous) * (int32_t)clock->phase / (int32_t)FS);
+    return FX_IN * (previous + (sample - previous) * (int32_t)clock->phase / (int32_t)FS);
 }
 
 #endif

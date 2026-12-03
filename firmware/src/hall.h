@@ -54,7 +54,7 @@ static int32_t hall_diffuse(int32_t signal)
 
 static void hall_step(int32_t input, int32_t feedback, int32_t damping)
 {
-    int32_t signal = hall_diffuse(fx12_quantize(input / 16)) / 2;
+    int32_t signal = hall_diffuse(fx12_quantize(input / FX_IN)) / 2;
     int32_t tap[4], damped[4];
     for (uint32_t i = 0; i < 4; i++) {
         tap[i] = hall.age >= hall_tank_size[i] ? hall_tank[hall_tank_offset[i] + hall.tank_head[i]] : 0;

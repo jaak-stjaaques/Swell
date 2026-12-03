@@ -31,7 +31,7 @@ is not a guitar model: its three voices are glass, cloud and choir.
   ROLL, P‑I‑M‑A, PINCH, CASCADE, WANDER, with a human FEEL.
 - **A progression (SEQ)**: REC, play your chords, PLAY. AUTO SWELL breathes the pedal on every chord, AUTO BEND pulls
   the string for you.
-- **Three voices, no string models**: GLASS (two‑operator FM), CLOUD (three detuned saws through a low‑pass), CHOIR
+- **Three voices, no string models**: GLASS (two‑operator FM), CLOUD (detuned saws through a low‑pass), CHOIR
   (a voice through three formant filters). DRIFT keeps the six strings slightly apart, as real ones are.
 - **8 sounds and 8 USER slots** that SAVE keeps. Every button has one job, one page each, no menus inside menus.
 - **Dinghy inside**: MIDI clock sync, MIDI in (notes play chords, the pitch wheel bends) and out (the chord's six
@@ -39,8 +39,9 @@ is not a guitar model: its three voices are glass, cloud and choir.
 
 [Read the operator manual](docs/OPERATOR-MANUAL.md) · [Credits and licenses](LICENSING.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.1** builds as `swell_0.1.fwsc` (on the `build` branch; a tagged release: `swell-0.1.fwsc`). The host tests pass. It has **not yet
-been installed on a physical FM‑1**.
+**Version 0.1.1** builds as `swell_0.1.1.fwsc` (on the `build` branch; a tagged release: `swell-0.1.1.fwsc`). The host
+tests pass, and `tests/sound_check.py` plays every voice and effect at its loudest and checks that nothing distorts.
+Version 0.1 was played on a real FM‑1; 0.1.1 fixes what it found there (the levels, the effects, the choir).
 
 ## Build
 
@@ -53,7 +54,7 @@ through Docker). `sh tests/run_host.sh` runs SWELL on your computer: the screens
 
 SWELL is written on [Dinghy](https://github.com/zvenson/dinghy) by zvenson (its platform, MIDI clock sync, MIDI, mirror
 and backup kit), which carries the [Felucca](https://github.com/hugelton/Felucca) and
-[SLOOP](https://github.com/isod89/sloop-fm1) platform work. The delay, the hall, the scales and the look of the pages
+[SLOOP](https://github.com/isod89/sloop-fm1) platform work. The hall, the scales and the look of the pages
 come from [LOOPHEADS](https://github.com/jaak-stjaaques/LOOPHEADS-public), [BUOY](https://github.com/jaak-stjaaques/BUOY),
 [PLUMB](https://github.com/jaak-stjaaques/Plumb) and [CLEPSYDRA](https://github.com/jaak-stjaaques/Clepsydra). The
 screen font is [IBM Plex Mono](https://github.com/IBM/plex). The B‑bender is Gene Parsons' and Clarence White's; the

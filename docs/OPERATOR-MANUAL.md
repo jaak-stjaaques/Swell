@@ -1,6 +1,6 @@
 # SWELL operator manual
 
-SWELL 0.1 for the M‑VAVE FM‑1. A pedal steel for ambient music: six strings, a bender, a volume pedal.
+SWELL 0.1.1 for the M‑VAVE FM‑1. A pedal steel for ambient music: six strings, a bender, a volume pedal.
 
 ## The idea in one minute
 
@@ -89,7 +89,7 @@ None of the three voices models a string. They are made for air.
 | Voice | | 1 | 2 |
 | --- | --- | --- | --- |
 | **GLASS** | Two‑operator FM: a sine bent by another sine. A bright touch at the pick that melts into a clear tone | **TONE**: how bright it stays | **SHINE**: the ratio, 1:1 .. 4:1. Between the whole numbers it turns to bells and glass |
-| **CLOUD** | Three saws, slightly apart, through a soft low‑pass that follows the note | **TONE**: the filter | **WIDTH**: how far apart the three saws are |
+| **CLOUD** | Two saws, slightly apart, through a soft low‑pass that follows the note | **TONE**: the filter | **WIDTH**: how far apart the two saws are |
 | **CHOIR** | A voice through three formant filters | **AIR**: breath in the voice | **VOWEL**: U, O, A, E, I |
 
 | Knob | | |
@@ -173,7 +173,10 @@ in the new way.
 <p align="center"><img src="screenshots/fx.png" width="320" alt="FX: the signal path"></p>
 
 The effects come **after the volume pedal** and run **in parallel**: each hears the pedalled strings on its own, none
-feeds another. The picture shows the path.
+feeds another. The picture shows the path. The more effects you turn up, the more SWELL turns everything down a little,
+so the loudness stays the same and nothing distorts, even with every effect at its most. (To spare the FM‑1's
+processor, the ECHO and the SHIMMER listen at 22 kHz and the HALL at 11 kHz, all 16‑bit; the strings themselves sound
+at 22 kHz: none of the three voices reaches higher than 10 kHz.)
 
 | Knob | FX | FX 2 (FX pressed again) |
 | --- | --- | --- |

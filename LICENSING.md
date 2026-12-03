@@ -7,10 +7,11 @@ complete source under the same licence too.
 ## SWELL
 
 - The app (`firmware/src/dinghy.c`), the strings, the voices, the bender, the pedal and the picking hand
-  (`firmware/src/swell.h`), the shimmer (`shimmer.h`), the effects' wiring (`effects.h`), `tools/gen_tables.py`,
-  `tools/gen_boot_logo.py`, the docs and the screens: jaak-stjaaques, written with Claude (Anthropic).
-- From the same author's **LOOPHEADS**, **BUOY**, **PLUMB** and **SWELL**: the delay and the hall (`delay.h`,
-  `hall.h`, `fx12.h`), the 48 scales (`scale.h`), the IBM Plex Mono screen font (`ui_font.h`, `tools/gen_ui_font.py`),
+  (`firmware/src/swell.h`), the echo and the effects' wiring (`effects.h`), the shimmer (`shimmer.h`),
+  `tools/gen_tables.py`, `tools/gen_boot_logo.py`, `tests/sound_check.py`, the docs and the screens: jaak-stjaaques,
+  written with Claude (Anthropic).
+- From the same author's **LOOPHEADS**, **BUOY**, **PLUMB** and **CLEPSYDRA**: the hall (`hall.h`, `fx12.h`; in SWELL
+  16-bit and softly bent instead of 12-bit), the 48 scales (`scale.h`), the IBM Plex Mono screen font (`ui_font.h`, `tools/gen_ui_font.py`),
   the text drawing over a colour in `gfx.c`, and the look of the pages.
 - The ideas it plays with belong to everyone: the pedal steel guitar, its E9 tuning, its pedals and its volume pedal;
   the B-bender (Gene Parsons and Clarence White); Travis picking (Merle Travis); two-operator FM (John Chowning);

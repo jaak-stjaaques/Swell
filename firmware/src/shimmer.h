@@ -17,8 +17,8 @@ static volatile uint8_t shim_amount;            /* 0..100 (the main loop) */
 static volatile uint32_t shim_step = 65536u;    /* the read heads' drift, Q16 samples a sample: 1 octave, 0.5 a fifth */
 static struct {
     uint32_t head, pos;                         /* pos: Q16, 0 .. SHIM_WIN */
-    int32_t lp, out, prev, acc, mix;
-    uint8_t odd, running;
+    int32_t lp, mix;
+    uint8_t running;
 } shim;
 
 static int32_t shim_read(uint32_t d_q16)        /* d: how far back, Q16 samples */
@@ -35,7 +35,7 @@ static uint8_t shimmer_begin_block(void)
         if (shim.running) {
             shim.running = 0;
             for (uint32_t i = 0; i < SHIM_SIZE; i++) shim_ring[i] = 0;
-            shim.lp = shim.out = shim.prev = 0;
+            shim.lp = 0;
         }
         return 0;
     }
@@ -43,14 +43,11 @@ static uint8_t shimmer_begin_block(void)
     return 1;
 }
 
-static inline int32_t shimmer_render(int32_t dry)
+/* one sample at 22.05 kHz (effects.h calls it once every two frames) */
+static inline int32_t shimmer_step(int32_t in)
 {
     int32_t target = shim_amount * 32767 / 100;
-    shim.mix += clampi(target - shim.mix, -64, 64);
-    shim.acc += dry;
-    if (shim.odd ^= 1u) return shim.prev + ((shim.out - shim.prev) >> 1);
-    int32_t in = shim.acc >> 1;
-    shim.acc = 0;
+    shim.mix += clampi(target - shim.mix, -128, 128);
     /* the shifter: two heads half a window apart, each faded in and out by a triangle */
     shim.pos += shim_step;
     if (shim.pos >= SHIM_WIN << 16) shim.pos -= SHIM_WIN << 16;
@@ -64,10 +61,10 @@ static inline int32_t shimmer_render(int32_t dry)
     /* the loop: a little darker every time round; it sings longer the more SHIMMER there is */
     shim.lp += (y - shim.lp) >> 2;
     int32_t fb = 14000 + shim.mix / 4;          /* 0.43 .. 0.68 */
-    int32_t w = (in >> 1) + mul15(shim.lp, fb);
+    int32_t w = (in >> 1) + ((shim.lp * fb) >> 15);
     shim.head = (shim.head + 1u) & (SHIM_SIZE - 1u);
-    shim_ring[shim.head] = (int16_t)clampi(w, -32767, 32767);
-    shim.prev = shim.out;
-    shim.out = y;
-    return shim.prev;
+    int32_t m = w < 0 ? -w : w;                 /* (bent softly over 16000, as the echo and the hall) */
+    if (m > 16000) { m = 16000 + 16000 * (m - 16000) / (16000 + (m - 16000)); SATCLAMP(1, 0, 0, SAT_SHIMMER); }
+    shim_ring[shim.head] = (int16_t)(w < 0 ? -m : m);
+    return y;
 }
