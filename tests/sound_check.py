@@ -123,6 +123,12 @@ def scenarios():
         s.down(OCT_DN)
         chords(s, [MID, HI, LO], 1500).keys(0).wait(1000)
         out[f"{name} picking"] = s
+        # picking in time: chords changed off the beat, early and late; the picks must stay on the grid
+        s = Script().setup(e, fx={"hall": 40}, pick=True)
+        s.page(ARP).enc(K4, -60).enc(K4, 25).page(HOME).down(OCT_DN)
+        for m, hold in ((MID, 733), (HI, 517), (LO, 1291), (MID | HI, 389), (HI, 977), (0, 300), (LO, 811), (MID, 1103)):
+            s.keys(m).wait(hold)
+        out[f"{name} picking in time"] = s
         # the heaviest load, for --cpu: six strings, every effect, the LFO, held 20 s (the setup is a small part of it)
         s = Script().setup(e, fx={"echo": 100, "hall": 100, "shimmer": 100, "feedback": 60, "size": 80, "dry": 100})
         s.page(LFO).enc(K3, 30).page(HOME).down(OCT_DN)
@@ -182,6 +188,19 @@ def run(name, script, cpu):
     for m in re.finditer(r"^SAT (\S+) (\d+)", r.stderr, re.M):
         if int(m[2]): sat[m[1]] = int(m[2])
     peak, rms, knee, click = analyse(OUT / f"{tag}.wav")
+    # the picking hand's grid: the ticks evenly spaced, every pick on a tick (or forgiven, just after one)
+    ticks = [int(m[1]) for m in re.finditer(r"^TICK (\d+)", r.stderr, re.M)]
+    picks = [(int(m[1]), int(m[2])) for m in re.finditer(r"^PICK (\d+) late (\d+)", r.stderr, re.M)]
+    grid = ""
+    if picks:
+        ticks = [t for t in ticks if t >= picks[0][0] - 20000]   # (from the playing on: the setup turns RATE)
+        gaps = sorted(set(b - a for a, b in zip(ticks, ticks[1:])))
+        tickset, off = set(ticks), 0
+        for f, late in picks:
+            if late == 0 and f not in tickset: off += 1
+            if late > 2000: off += 1
+        grid = f"  GRID {len(picks)} picks, ticks every {gaps[0]}..{gaps[-1]} frames, {off} off"
+        if off or gaps[-1] - gaps[0] > 16: sat["grid"] = off or 1
     ipf = None
     if cpu:
         cg = OUT / f"{tag}.cg"
@@ -192,7 +211,7 @@ def run(name, script, cpu):
         frames = (script.t + 200) * 441 // 10
         ipf = int(m[1]) // frames if m else None
     bad = sat or peak > 24000 or click > 12
-    return dict(name=name, peak=peak, rms=int(rms), knee=knee, click=click, sat=sat, ipf=ipf, bad=bad)
+    return dict(name=name, peak=peak, rms=int(rms), knee=knee, click=click, sat=sat, ipf=ipf, bad=bad, grid=grid)
 
 
 def main():
@@ -205,7 +224,7 @@ def main():
         rows.append(r)
         sat = ",".join(f"{k}:{v}" for k, v in r["sat"].items()) or "0"
         print(f"{'FAIL' if r['bad'] else 'ok  '} {r['name']:<28} PEAK {r['peak']:>5}  RMS {r['rms']:>5}  KNEE {r['knee']:>6}  "
-              f"CLICK {r['click']:5.1f}  SAT {sat}" + (f"  CPU {r['ipf']} instr/frame" if r["ipf"] else ""), flush=True)
+              f"CLICK {r['click']:5.1f}  SAT {sat}" + (f"  CPU {r['ipf']} instr/frame" if r["ipf"] else "") + r["grid"], flush=True)
     bad = sum(1 for r in rows if r["bad"])
     print(f"{len(rows) - bad} of {len(rows)} scenarios clean")
     sys.exit(1 if bad else 0)

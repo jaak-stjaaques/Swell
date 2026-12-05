@@ -39,7 +39,7 @@ is not a guitar model: its three voices are glass, cloud and choir.
 
 [Read the operator manual](docs/OPERATOR-MANUAL.md) · [Credits and licenses](LICENSING.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.1.5** builds as `swell_0.1.5.fwsc` (on the `build` branch; a tagged release: `swell-0.1.5.fwsc`). The host
+**Version 0.1.6** builds as `swell_0.1.6.fwsc` (on the `build` branch; a tagged release: `swell-0.1.6.fwsc`). The host
 tests pass, and `tests/sound_check.py` plays every voice and effect at its loudest and checks that nothing distorts.
 Version 0.1 was played on a real FM‑1; 0.1.1 fixes what it found there (the levels, the effects, the choir).
 

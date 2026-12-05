@@ -99,7 +99,7 @@ static volatile int32_t bend_wheel_q15;         /* MIDI pitch wheel up: the bend
 static volatile int32_t expr_q15 = -1;          /* MIDI CC 11 (expression): the pedal, once it came */
 static volatile uint32_t arp_run;               /* the picking hand plays (a key is held, ARP on) */
 static volatile uint32_t arp_step_frames = 11025; /* frames a pick */
-static volatile uint32_t arp_restart;           /* a new chord: the pattern from the top */
+static volatile uint32_t arp_restart;           /* a new chord (the picking hand: picked now if just after a tick) */
 /* the ISR's for the screen */
 static volatile int32_t bend_lever_q15, pedal_q15;
 static volatile int32_t str_pitch_now[STRINGS];
@@ -346,35 +346,95 @@ static inline int32_t formant(int32_t *z, int32_t x, uint32_t j)   /* one band-p
 }
 
 /* ---------------------------------------------------------------------------------- the picking hand (ISR) */
-static uint32_t arp_cnt, arp_next, arp_pos, arp_rnd = 0x2545F491u;
-static void arp_block(uint32_t n)
+/* The picking hand keeps a steady grid at the TEMPO (a MIDI clock's or PLAY's when they run): it ticks all the time,
+ * and a string is only ever picked on a tick, so changing chords never moves the rhythm. The pattern carries on
+ * through a chord change, as a real player's right hand does; it starts from the top when you begin to play (or press
+ * SEL). A key pressed a moment after a tick (up to ~45 ms) is forgiven: picked at once, as if it had been on time.
+ * FEEL lays each pick a little behind its tick, never moving the tick itself. */
+static uint32_t arp_pos, arp_rnd = 0x2545F491u, grid_cnt, grid_last_clk = ~0u, arp_mask_now;
+static uint8_t arp_was_running, arp_fired_this_tick;
+static volatile uint32_t arp_from_top;          /* SEL: the pattern from the top at the next tick */
+#ifdef SOUND_CHECK
+static uint32_t check_frames;                   /* (the sound check: when each tick and pick fell) */
+#endif
+
+static void arp_fire(uint32_t mask, uint32_t late)
 {
-    if (arp_restart) { arp_restart = 0; arp_cnt = 0; arp_next = 0; arp_pos = 0; }
-    if (!arp_run) return;
-    arp_cnt += n;
-    if (arp_cnt < arp_next) return;
-    uint32_t pi = pat.pick_pattern % PATTERNS, mask;
-    uint32_t len = patterns[pi].len, step = arp_pos % len;
-    if (pi == PAT_WANDER) {
-        mask = step % 2u == 0u ? 1u << (rnd_next(&arp_rnd) % 3u) : 8u << (rnd_next(&arp_rnd) % 3u);
-        if (step == 0u && rnd_next(&arp_rnd) % 3u == 0u) mask |= 32u;
-    } else mask = patterns[pi].step[step];
-    arp_pos_pub = step;
-    arp_pos++;
-    /* FEEL: the next pick a little early or late, the touch a little lighter or heavier */
-    uint32_t base = arp_step_frames, feel = feel_q8;
-    int32_t jitter = (int32_t)((rnd_next(&arp_rnd) & 255u) - 128u) * (int32_t)(base / 7u) / 128 * (int32_t)feel / 256;
-    arp_cnt -= arp_next;
-    arp_next = (uint32_t)clampi((int32_t)base + jitter, (int32_t)base / 2, (int32_t)base * 3 / 2);
+    uint32_t feel = feel_q8, base = arp_step_frames;
     for (uint32_t i = 0; i < STRINGS; i++) {
         if (!(mask >> i & 1u)) continue;
         int32_t thumb = i < 3u;                 /* the thumb on the bass strings: heavier */
         int32_t vel = thumb ? 31000 : 26000;
-        vel += (int32_t)((rnd_next(&arp_rnd) & 255u) - 128u) * 40 * (int32_t)feel / 256;
+        vel += ((int32_t)(rnd_next(&arp_rnd) & 255u) - 128) * 40 * (int32_t)feel / 256;
         string_t *s = &str[i];
-        string_strike(s, s->target, clampi(vel, 6000, 32767));
+        /* FEEL: up to a seventh of a step behind the tick (each string its own) */
+        int32_t lag = late ? 0 : (int32_t)((rnd_next(&arp_rnd) & 255u) * (base / 7u) / 256u * feel / 256u);
+        if (lag > 0) { s->wait = lag; s->vel_next = clampi(vel, 6000, 32767); s->wait_on = 1; }
+        else { s->wait_on = 0; string_strike(s, s->target, clampi(vel, 6000, 32767)); }
         pick_flash[i]++;
     }
+}
+
+static uint32_t arp_mask_at(uint32_t pos)       /* the strings the pattern picks at a step */
+{
+    uint32_t pi = pat.pick_pattern % PATTERNS, len = patterns[pi].len, step = pos % len;
+    arp_pos_pub = step;
+    if (pi != PAT_WANDER) return patterns[pi].step[step];
+    uint32_t mask = step % 2u == 0u ? 1u << (rnd_next(&arp_rnd) % 3u) : 8u << (rnd_next(&arp_rnd) % 3u);
+    if (step == 0u && rnd_next(&arp_rnd) % 3u == 0u) mask |= 32u;
+    return mask;
+}
+
+static void arp_block(uint32_t n)
+{
+    /* ---- the grid: a tick every step (the clock's ticks while it runs, else counted here) */
+    uint8_t tick = 0;
+    uint32_t step = arp_step_frames;
+    if (clk_run) {
+        uint32_t t = clk_tick / pick_div[pat.pick_rate % PICK_RATES];
+        if (t != grid_last_clk) { grid_last_clk = t; tick = 1; grid_cnt = 0; } else grid_cnt += n;
+    } else {
+        grid_last_clk = ~0u;
+        grid_cnt += n;
+        if (grid_cnt >= step) { grid_cnt -= step; if (grid_cnt >= step) grid_cnt = 0; tick = 1; }
+    }
+    uint32_t forgive = step / 3u < 2000u ? step / 3u : 2000u;   /* (~45 ms, at most a third of a step) */
+    uint8_t changed = arp_restart != 0;
+    arp_restart = 0;
+    uint8_t run = arp_run != 0;
+    if (tick) arp_fired_this_tick = 0;
+#ifdef SOUND_CHECK
+    if (tick) fprintf(stderr, "TICK %u\n", check_frames);
+#endif
+    if (run && !arp_was_running) {              /* the first chord: the pattern from the top */
+        arp_pos = 0;
+        if (!tick && grid_cnt < forgive) {      /* just after a tick: picked now, as if on time */
+            arp_mask_now = arp_mask_at(arp_pos++);
+            arp_fire(arp_mask_now, 1);
+            arp_fired_this_tick = 1;
+#ifdef SOUND_CHECK
+            fprintf(stderr, "PICK %u late %u\n", check_frames, grid_cnt);
+#endif
+        }
+    } else if (run && changed && !tick && arp_fired_this_tick && grid_cnt < forgive) {
+        arp_fire(arp_mask_now, 1);              /* a new chord just after a tick: its strings picked now */
+#ifdef SOUND_CHECK
+        fprintf(stderr, "PICK %u late %u\n", check_frames, grid_cnt);
+#endif
+    }
+    arp_was_running = run;
+    if (run && tick) {
+        if (arp_from_top) { arp_from_top = 0; arp_pos = 0; }
+        arp_mask_now = arp_mask_at(arp_pos++);
+        arp_fire(arp_mask_now, 0);
+        arp_fired_this_tick = 1;
+#ifdef SOUND_CHECK
+        fprintf(stderr, "PICK %u late 0\n", check_frames);
+#endif
+    }
+#ifdef SOUND_CHECK
+    check_frames += n;
+#endif
 }
 
 /* -------------------------------------------------------------------------------------------- the block */

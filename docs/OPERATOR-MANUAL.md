@@ -1,6 +1,6 @@
 # SWELL operator manual
 
-SWELL 0.1.5 for the M‑VAVE FM‑1. A pedal steel for ambient music: six strings, a bender, a volume pedal.
+SWELL 0.1.6 for the M‑VAVE FM‑1. A pedal steel for ambient music: six strings, a bender, a volume pedal.
 
 ## The idea in one minute
 
@@ -50,7 +50,7 @@ and the key you hold is **lit**.
 | **SELECT** (encoder) | Which **string** bends: 1 (the highest) .. 6 (the lowest). Clockwise: a higher string |
 | **ALGORITHM** (encoder) | The **voice**: GLASS, CLOUD, CHOIR |
 | **PRESETS** (encoder) | The **sounds**: 8 to start from, then USER 1..8 |
-| **SEL** | **Picks the chord again** (strummed, or the picking pattern from the top). **Hold SEL**: mutes the strings. While recording: a **rest** |
+| **SEL** | **Picks the chord again** (strummed; while picking, the pattern from the top on the next step). **Hold SEL**: mutes the strings. While recording: a **rest** |
 | **PLAY/STOP** | Plays the **progression** (SEQ). A MIDI clock's START does the same |
 | **REC** | Records a **progression**: REC, then play the chords one by one (SEL for a rest), then REC again |
 | **HOME, EDIT, ENV, LFO, ARP, SEQ, FX, GLO** | Their page. Pressed again on their own page: **HOME** switches IN KEY / STEEL BAR, **ENV** latches the pedal down (or lets it up), **LFO** turns the LFO on or off, **ARP** starts or stops the picking, **FX** and **GLO** show their second page |
@@ -144,9 +144,16 @@ treble ones (3, 2, 1). It picks the chord you hold (or the progression's), and e
 | 1 | **PATTERN** | as above |
 | 2 | **RATE** | 1/4 .. 1/16 T, at the TEMPO |
 | 3 | **RING** | How long each picked string rings |
-| 4 | **FEEL** | MACHINE, or a human hand: each pick a little early or late, a little lighter or heavier (the thumb is always heavier) |
+| 4 | **FEEL** | MACHINE, or a human hand: each pick a little behind the beat, a little lighter or heavier (the thumb is always heavier); the beat itself never drifts |
 
 **ARP pressed again** starts or stops the picking (ARP glows while it picks).
+
+**It keeps time for you.** The picking hand follows a steady grid at the TEMPO (a MIDI clock's, or the progression's
+while PLAY runs), and a string is only ever picked on the grid. Change chords whenever you like: the new chord's strings
+are picked on the next step, and the rhythm never moves. The pattern **carries on** through a chord change, as a real
+player's right hand keeps rolling; it starts from the top when you begin to play. A chord pressed **just after** a step
+(up to about 45 ms late) is forgiven: its strings are picked at once, as if you had been on time. **SEL** starts the
+pattern from the top again, on the next step. FEEL lays each pick a little behind the grid, never moving the grid.
 
 ## SEQ: the progression
 

@@ -386,9 +386,9 @@ static void play_root(int32_t note)             /* a chord, on this root: struck
     uint8_t slide = root_now >= 0 && glide_blocks != 0;
     for (uint32_t i = 0; i < STRINGS; i++) { chord_pub.pitch[i] = p[i]; chord_now[i] = p[i]; }
     chord_pub.slide = slide;
+    chord_seq++;
     arp_run = pat.pick_on;
     if (pat.pick_on) arp_restart = 1;
-    chord_seq++;
     root_now = note;
     chord_held = 1;
     bend_size_q8 = bend_size_for(p);
@@ -1390,8 +1390,8 @@ static void app_main(void)
                 if (i == BTN_SEL) {
                     if (rec_on) { seq_record(0); say("A REST"); }
                     else if (root_now >= 0) {
-                        pick_seq++;
-                        if (pat.pick_on) arp_restart = 1;
+                        if (pat.pick_on) arp_from_top = 1;   /* (picking: the pattern from the top, on the next tick) */
+                        else pick_seq++;
                     }
                 }
             }

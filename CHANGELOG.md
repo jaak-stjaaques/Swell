@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.6
+
+- The picking hand (ARP) **keeps time**: a steady grid at the TEMPO (a MIDI clock's, or PLAY's), and a string is only
+  ever picked on it. A chord change no longer restarts the rhythm from the moment the key lands: its strings are picked
+  on the next step, and the pattern carries on where it was (it starts from the top when you begin to play, or press
+  SEL). A chord pressed up to ~45 ms after a step is picked at once, as if on time. FEEL now lays picks behind the grid
+  instead of moving it (before, each human nudge shifted every pick after it, and the rhythm drifted).
+- The sound check plays chords changed off the beat and checks that every pick lands on the grid.
+
 ## 0.1.5
 
 - HOME: a new SHAPE, **OPEN G**: the open G tuning, D G D G B D (the fifth under the root). On a G it plays exactly
