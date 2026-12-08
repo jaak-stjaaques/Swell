@@ -84,6 +84,8 @@ note shows bottom right: `C5>D5`. The title is the **chord's name**, amber while
 
 ## EDIT: the voice
 
+<p align="center"><img src="screenshots/edit.png" width="320" alt="EDIT: the GLASS voice, its sound drawn live, TONE, SHINE, DRIFT and STRUM"></p>
+
 None of the three voices models a string. They are made for air.
 
 | Voice | | 1 | 2 |
@@ -101,6 +103,8 @@ The picture is the sound itself, live.
 
 ## ENV: the swell
 
+<p align="center"><img src="screenshots/env.png" width="320" alt="ENV: the swell's shape, the volume pedal as an amber bar and its FLOOR as a dotted line"></p>
+
 | Knob | | |
 | --- | --- | --- |
 | 1 | **ATTACK** | Each new chord swells in by itself over 5 ms .. 20 s |
@@ -112,6 +116,8 @@ The picture is the sound itself, live.
 the pedal now, the dotted line its FLOOR.
 
 ## LFO
+
+<p align="center"><img src="screenshots/lfo.png" width="320" alt="LFO: the six strings riding the vibrato wave, the bent one in amber"></p>
 
 | Knob | | |
 | --- | --- | --- |
@@ -177,7 +183,7 @@ in the new way.
 
 ## FX
 
-<p align="center"><img src="screenshots/fx.png" width="320" alt="FX: the signal path"></p>
+<p align="center"><img src="screenshots/fx.png" width="320" alt="FX: the signal path"> <img src="screenshots/fx2.png" width="320" alt="FX 2: FEEDBACK, HALL SIZE, DRY and RISE"></p>
 
 The effects come **after the volume pedal** and run **in parallel**: each hears the pedalled strings on its own, none
 feeds another. The picture shows the path. The more effects you turn up, the more SWELL turns everything down a little,
@@ -193,6 +199,8 @@ at 22 kHz: none of the three voices reaches higher than 10 kHz.)
 | 4 | **SHIMMER**: every repeat **rises**, and fades up there | **RISE**: AN OCTAVE or A FIFTH |
 
 ## GLO
+
+<p align="center"><img src="screenshots/glo.png" width="320" alt="GLO: the key and scale on a keyboard, KEY, SCALE, HARMONY and TEMPO"> <img src="screenshots/glo2.png" width="320" alt="GLO 2: OCTAVE, MIDI CH and SYNC"></p>
 
 | Knob | GLO | GLO 2 (GLO pressed again) |
 | --- | --- | --- |
