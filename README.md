@@ -10,8 +10,7 @@
 </p>
 
 > [!WARNING]
-> **Not tested on a real FM‑1 yet.** SWELL has only been tested on a computer. Install it on your FM‑1 at your own
-> risk, and keep the stock firmware or another firmware ready to flash back.
+> Tested on a real FM‑1, but use at your own risk.
 
 SWELL is a **pedal steel for ambient music** on the **M‑VAVE FM‑1**. It is made for ethereal soundscapes, and it
 is not a guitar model: its three voices are glass, cloud and choir.
