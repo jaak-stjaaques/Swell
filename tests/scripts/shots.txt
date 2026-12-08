@@ -1,6 +1,6 @@
 # The screenshots of docs/screenshots: tests/run_host.sh tests/scripts/shots.txt (SWELL)
 # boot 900, home (A minor, string 2 bent) 4300, steel bar 6300, edit 7400, env 8000, lfo 8600, arp 9600, seq 12600,
-# fx 13200, glo 13800
+# fx 13200, glo 13800, glo 2 14500, fx 2 15200
 900 shot
 1000 btn 13
 1100 keys 0x80
@@ -41,4 +41,9 @@
 13200 shot
 13300 btn 7
 13800 shot
-14000 end
+13900 btn 7
+14500 shot
+14700 btn 2
+14900 btn 2
+15200 shot
+15300 end
